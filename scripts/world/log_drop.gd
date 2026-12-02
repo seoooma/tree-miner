@@ -12,6 +12,9 @@ var collected := false
 var claimed_by: Node = null
 
 var _age := 0.0
+## 自分で描く見た目（跳ねている間と拾われて飛んでいく間だけ出す。地面に止まっている間は DropField がまとめて描く）
+var _mesh: Node3D
+var _field: DropField
 
 
 ## 倒れた木の周りに丸太をばらまく。dir を渡すと倒れた方向（幹の上）に多めに落ちる。
@@ -62,7 +65,25 @@ static func collect_near(carrier: Node3D, stack: CarryStack, radius: float) -> i
 
 func _ready() -> void:
 	add_to_group("drops")
-	add_child(LogDrop.make_log_mesh(tree_id, randf() * 180.0))
+	_mesh = LogDrop.make_log_mesh(tree_id, randf() * 180.0)
+	add_child(_mesh)
+	_field = DropField.of(get_parent())
+	tree_exiting.connect(func() -> void:
+		if is_instance_valid(_field):
+			_field.remove(self))
+
+
+## 見た目の丸太の、この丸太から見た向き（DropField が使う）
+func mesh_transform() -> Transform3D:
+	return _mesh.transform
+
+
+## 地面に止まったら、まとめて描く方に移す
+func _settle() -> void:
+	if collected or not is_inside_tree():
+		return
+	_mesh.visible = false
+	_field.add(self)
 
 
 ## 丸太の見た目（樹皮の円柱＋両端の木口）。積荷の表示でも使う。
@@ -163,6 +184,7 @@ func _land(target: Vector3) -> void:
 	up.tween_property(self, "global_position:y", target.y, 0.12).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	up.tween_property(self, "global_position:y", target.y + 0.1, 0.07).set_ease(Tween.EASE_OUT)
 	up.tween_property(self, "global_position:y", target.y, 0.07).set_ease(Tween.EASE_IN)
+	up.tween_callback(_settle)
 	var spin := create_tween()
 	spin.tween_property(self, "rotation:y", rotation.y + randf_range(-2.5, 2.5), SPAWN_SEC + 0.3).set_ease(Tween.EASE_OUT)
 
@@ -170,6 +192,8 @@ func _land(target: Vector3) -> void:
 func _fly_to(carrier: Node3D) -> void:
 	collected = true
 	remove_from_group("drops")
+	_field.remove(self)
+	_mesh.visible = true
 	var tween := create_tween().set_parallel()
 	tween.tween_property(self, "global_position", carrier.global_position + Vector3(0, 1.0, 0), 0.15)
 	tween.tween_property(self, "scale", Vector3.ONE * 0.4, 0.15)

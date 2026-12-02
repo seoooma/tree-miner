@@ -170,6 +170,27 @@ func _build_environment() -> void:
 	sun.directional_shadow_max_distance = 26.0
 	add_child(sun)
 	_build_vignette()
+	if is_mobile_web():
+		_apply_mobile_settings()
+
+
+## スマホのブラウザで遊んでいるか（Web 版で、端末がスマホ・タブレット）。
+## 確認用に、起動の引数 `-- --mobile` でもスマホ向けの設定にできる
+static func is_mobile_web() -> bool:
+	if "--mobile" in OS.get_cmdline_user_args():
+		return true
+	if not OS.has_feature("web"):
+		return false
+	return bool(JavaScriptBridge.eval("/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))", true))
+
+
+## スマホのブラウザ向けに、GPU のメモリと描画の手間を減らす。
+## スマホでは物が増えて描画が重くなると、3D が描かれず空の色だけの画面（青い画面）がちらつくことがあった。
+## - 3D のアンチエイリアス（MSAA）を切る: 画面の大きさの描画用バッファが2倍になり、メモリを大きく使う
+## - 影のふちのぼかしを軽くする: 影の中の点ごとに何度も影の画像を読むので、画面が大きいスマホでは重い
+func _apply_mobile_settings() -> void:
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 
 
 ## 画面の四隅をほんのり暗くして、中央（プレイヤーのまわり）に目が行くようにする。

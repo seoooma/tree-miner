@@ -32,6 +32,15 @@ tools/cloud/screenshots.sh /tmp/shots 720x1280 chop,felled   # 場面を絞る
 tools/cloud/probe.sh   # 後半の状態で 30 秒動かし、描画の呼び出し数・ノード数・施設ごとのメッシュ数を出す
 ```
 
+何が重いかを施設ごと・物ごと（影・背負った山・地面の丸太・トラックの積み荷）に分けて見るときは
+`~/godot/godot --audio-driver Dummy --resolution 720x1280 --path . res://tools/cloud/probe_split.tscn`（5 分ほど）。
+
+スマホのブラウザでは、物が増えて描画が重くなると 3D が描かれず空の色だけの画面（青い画面）がちらつく。
+- 同じ見た目の小物がたくさん並ぶ物（背負った山・荷台の積み荷・地面の丸太・置き場の山）は 1 個ずつ MeshInstance3D にせず、
+  `MeshBatch`（`scripts/world/mesh_batch.gd`）・`DropField`・`ItemPile` で MultiMesh にまとめて描く。小物は影を落とさない
+- 影の描画は影を落とす物をもう一度すべて描くので、描画の呼び出しのほぼ半分を占める
+- スマホのブラウザでは `main.gd` の `_apply_mobile_settings()` で MSAA を切り、影のぼかしを軽くしている（起動の引数 `-- --mobile` で PC でも同じ設定にできる）
+
 Web 版（スマホの WebGL）は `rendering/driver/depth_prepass/enable=false` にしている。ブラウザ越しだと GPU の種類が分からず、
 Godot が Android の GPU 向けに深度プリパスを切る判定が効かない。深度プリパスが効いたままだと、3D が描かれず空の色だけの画面がちらつくことがある（2026-11 にスマホで発生）。
 

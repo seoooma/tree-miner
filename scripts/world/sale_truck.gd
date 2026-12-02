@@ -36,7 +36,7 @@ var _speed := 0.0
 var _away_timer := 0.0
 var _wheels: Array[Node3D] = []
 var _body: Node3D
-var _load_root: Node3D
+var _load_root: MeshBatch
 
 
 func _ready() -> void:
@@ -60,13 +60,20 @@ func next_slot_position() -> Vector3:
 
 func add_cargo(kind: String, tree_id: String) -> void:
 	cargo.append({"kind": kind, "tree": tree_id})
-	_load_root.add_child(_cargo_mesh(cargo.size() - 1))
+	_rebuild_cargo()
+
+
+## 積み荷の見た目（同じ見た目の物はまとめて描く）
+func _rebuild_cargo() -> void:
+	var visuals: Array = []
+	for i in cargo.size():
+		visuals.append(_cargo_mesh(i))
+	_load_root.set_items(visuals)
 
 
 func clear_cargo() -> void:
 	cargo.clear()
-	for child in _load_root.get_children():
-		child.queue_free()
+	_rebuild_cargo()
 
 
 ## 積み荷ごと拠点の外へ走り去る
@@ -191,5 +198,5 @@ func _build() -> void:
 			wheel.scale = Vector3.ONE * 1.2
 			add_child(wheel)
 			_wheels.append(wheel)
-	_load_root = Node3D.new()
+	_load_root = MeshBatch.new()
 	_body.add_child(_load_root)
