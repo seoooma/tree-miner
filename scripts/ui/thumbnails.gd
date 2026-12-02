@@ -217,4 +217,19 @@ func _render(id: String) -> Texture2D:
 			dist = 4.4
 	var dir := Vector3(0.55, 0.5, 1.0).normalized()
 	cam.look_at_from_position(look + dir * dist, look, Vector3.UP)
-	return vp.get_texture()
+	# 一度描いたら画像に写して、描画用の SubViewport は捨てる（MSAA 付きの描画用バッファを
+	# カードの数だけ持ち続けると、スマホでは GPU のメモリを無駄に使う）
+	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var tex := ImageTexture.create_from_image(img)
+	_copy_when_drawn(vp, tex)
+	return tex
+
+
+func _copy_when_drawn(vp: SubViewport, tex: ImageTexture) -> void:
+	await RenderingServer.frame_post_draw
+	if not is_instance_valid(vp):
+		return
+	var img := vp.get_texture().get_image()
+	if img:
+		tex.set_image(img)
+	vp.queue_free()

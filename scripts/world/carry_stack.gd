@@ -65,11 +65,19 @@ func take(kind: String) -> Dictionary:
 	return {}
 
 
+## 背中の山の見た目。同じ見た目の物は MultiMesh 1つにまとめて描く（MeshBatch）。
+## 1個ずつ描くと、満載のプレイヤーや伐採員がいるだけで描画の呼び出しが数十回増え、スマホでは重い。
+var _batch: MeshBatch
+
+
 func _rebuild() -> void:
-	for child in get_children():
-		child.queue_free()
+	if _batch == null:
+		_batch = MeshBatch.new()
+		add_child(_batch)
+	var visuals: Array = []
 	for i in items.size():
-		add_child(_make_visual(items[i], i))
+		visuals.append(_make_visual(items[i], i))
+	_batch.set_items(visuals)
 	changed.emit()
 
 

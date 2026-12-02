@@ -37,6 +37,21 @@ func _run() -> void:
 	_check(player.stack.count("log") + get_tree().get_nodes_in_group("drops").size() >= 2, "木を倒すと丸太が2本以上落ちる")
 	await _gather_until_full()
 	_check(player.stack.is_full(), "落ちた丸太を拾って運搬容量いっぱいにできる (%d)" % player.stack.size())
+	# 背中の山は MultiMesh でまとめて描く（1個ずつ描くと、満載でスマホの描画が重くなる）
+	var stack_meshes := 0
+	for n in player.stack.find_children("*", "MeshInstance3D", true, false):
+		stack_meshes += 1
+	_check(stack_meshes == 0 and player.stack.find_children("*", "MultiMeshInstance3D", true, false).size() <= 5, "背負った丸太は1個ずつではなくまとめて描く")
+
+	# 地面に止まった丸太も、1本ずつではなくまとめて描く（DropField）
+	tree = _nearest_tree(player.global_position)
+	await _chop_down(tree)
+	await _wait(2.5)
+	var resting := 0
+	for d in get_tree().get_nodes_in_group("drops"):
+		if not (d as LogDrop).collected:
+			resting += 1
+	_check(resting > 0 and DropField.of(main).shown_count() == resting, "地面の丸太はまとめて描く (%d本 / まとめて%d本)" % [resting, DropField.of(main).shown_count()])
 
 	# 満杯でも伐採できる
 	tree = _nearest_tree(player.global_position)

@@ -13,12 +13,22 @@ func _ready() -> void:
 		GameState.unlock_river_point(i)
 	for id in ["sawmill", "river", "conveyor", "lumberjack", "lumberjack", "lumberjack", "lumberjack", "dock", "plank_belt", "workshop", "harvester", "hauler"]:
 		GameState.buy_upgrade(id)
+	for i in 12:
+		GameState.buy_upgrade("capacity")
+		GameState.buy_upgrade("truck_capacity")
+		GameState.buy_upgrade("lumberjack_capacity")
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
+	await get_tree().create_timer(1.0).timeout
+	# 重い場面: プレイヤーが満載、販売のトラックも満載
+	while not main.player.stack.is_full():
+		main.player.stack.add({"kind": "log", "tree": ["pine", "oak", "maple"][main.player.stack.size() % 3]})
+	for i in 40:
+		main.dock.truck.add_cargo("plank", "pine")
 	var t0 := Time.get_ticks_msec()
-	for k in 3:
+	for k in range(int(OS.get_environment("PROBE_N") if OS.get_environment("PROBE_N") != "" else "3")):
 		await get_tree().create_timer(10.0).timeout
-		_report(k)
+		await _report(k)
 	get_tree().quit()
 func _count(n: Node, d: Dictionary) -> void:
 	d["all"] = d.get("all", 0) + 1
