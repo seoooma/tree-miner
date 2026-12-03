@@ -1,8 +1,8 @@
 class_name Machine
 extends CharacterBody3D
 ## プレイヤーが乗って運転する機械。
-## - harvester（伐採機）: 近くの木を高速で切り倒す
-## - hauler（運搬車）: 落ちている丸太を大量に拾い、製材所の投入口に横付けすると降ろす
+## - harvester（伐採機）: 範囲内の木を何本も同時に切り倒す（本数は max_targets）
+## - hauler（運搬車）: 広い範囲（pickup_radius）の落ちている丸太を大量に拾い、製材所の投入口に横付けすると降ろす
 ## 燃料は「動作秒数」。走っている間・伐採している間だけ減り、乗っているだけでは減らない。
 ## 燃料が 0 になると動けない。燃料缶を持って近づくと補給される。
 ## 性能はランク（data/balance.json の machines）で決まり、強化画面で上位ランクを買うとその場で強化される。
@@ -26,6 +26,9 @@ var _wheels: Array[Node] = []
 var _exhaust: CPUParticles3D
 var _dust: CPUParticles3D
 var _cut_fx: CPUParticles3D
+## 運転中に地面に出す作業範囲の輪
+var _range_ring: MeshInstance3D
+var _range_ring_r := -1.0
 
 
 func _ready() -> void:
@@ -91,6 +94,37 @@ func _update_effects(cutting: bool) -> void:
 		_dust.emitting = rolling
 	if _cut_fx and _cut_fx.emitting != cutting:
 		_cut_fx.emitting = cutting
+	_update_range_ring()
+
+
+## 作業範囲（伐採機は切る範囲・運搬車は拾う範囲）。運転中だけ地面に輪で出す
+func work_range() -> float:
+	if kind == "harvester":
+		return float(spec().get("chop_range", 2.0))
+	return float(spec().get("pickup_radius", 2.5))
+
+
+func _update_range_ring() -> void:
+	var show := driver != null
+	if _range_ring == null:
+		if not show:
+			return
+		_range_ring = MeshInstance3D.new()
+		_range_ring.position.y = 0.05
+		_range_ring.scale = Vector3(1, 0.1, 1)
+		_range_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_range_ring.material_override = Mats.ground_paint(Color("#ffe08a") if kind == "harvester" else Color("#9fd4ff"))
+		add_child(_range_ring)
+	var r := work_range()
+	if not is_equal_approx(r, _range_ring_r):
+		_range_ring_r = r
+		var ring := TorusMesh.new()
+		ring.inner_radius = r - 0.12
+		ring.outer_radius = r + 0.06
+		ring.rings = 48
+		ring.ring_segments = 4
+		_range_ring.mesh = ring
+	_range_ring.visible = show
 
 
 func spec() -> Dictionary:
@@ -196,7 +230,7 @@ func _physics_process(delta: float) -> void:
 			cutting = _update_harvest(delta)
 			working = cutting or working
 		elif kind == "hauler":
-			LogDrop.collect_near(self, stack, float(spec().get("pickup_radius", 2.5)))
+			LogDrop.collect_near(self, stack, work_range())
 
 	if working:
 		fuel = maxf(0.0, fuel - delta)
@@ -212,31 +246,35 @@ func _physics_process(delta: float) -> void:
 	_save_state()
 
 
-## 伐採機: 範囲内の木を切る。切っていれば true。
+## 伐採機: 範囲内の木を近い順に max_targets 本まで同時に切る。切っていれば true。
 func _update_harvest(delta: float) -> bool:
-	var tree := _find_tree()
-	if tree == null:
+	var trees := find_trees()
+	if trees.is_empty():
 		return false
 	_chop_timer -= delta
 	if _chop_timer <= 0.0:
 		_chop_timer = float(spec().get("chop_interval", 0.35))
-		tree.hit(float(spec().get("chop_power", 3)), global_position)
+		for tree in trees:
+			tree.hit(float(spec().get("chop_power", 3)), global_position)
 	return true
 
 
-func _find_tree() -> ChoppableTree:
-	var best: ChoppableTree = null
-	var best_dist := INF
-	var reach := float(spec().get("chop_range", 2.0))
+## 範囲内の生きている木（近い順、max_targets 本まで）
+func find_trees() -> Array[ChoppableTree]:
+	var reach := work_range()
+	var found: Array = []
 	for node in get_tree().get_nodes_in_group("trees"):
 		var tree := node as ChoppableTree
 		if not tree.alive or not GameState.is_area_unlocked(tree.area_index):
 			continue
 		var d := Fx.xz_distance(global_position, tree.global_position) - tree.radius
-		if d <= reach and d < best_dist:
-			best = tree
-			best_dist = d
-	return best
+		if d <= reach:
+			found.append([d, tree])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var result: Array[ChoppableTree] = []
+	for pair in found.slice(0, int(spec().get("max_targets", 1))):
+		result.append(pair[1])
+	return result
 
 
 ## 燃料缶を持ったプレイヤー（徒歩）が近くにいれば補給する。

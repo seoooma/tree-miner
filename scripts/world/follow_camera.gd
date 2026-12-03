@@ -42,7 +42,7 @@ func _look_point() -> Vector3:
 func _process(delta: float) -> void:
 	if target == null:
 		return
-	var want_zoom := float(GameData.camera.get("drive_zoom", 1.35)) if target.vehicle else 1.0
+	var want_zoom := float(GameData.camera.get("drive_zoom", 1.7)) if target.vehicle else 1.0
 	_zoom = lerpf(_zoom, want_zoom, minf(1.0, delta * ZOOM_SPEED))
 	global_position = global_position.lerp(_desired(), minf(1.0, delta * FOLLOW_SPEED))
 	look_at(global_position - _offset() + (_look_point() - target.global_position), Vector3.UP)

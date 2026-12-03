@@ -1,6 +1,6 @@
 extends Node
 ## 見た目の確認用に、決まった場面のスクリーンショットを撮る（クラウドのセッション向け）。
-## 実行: tools/cloud/screenshots.sh <出力フォルダ> [幅x高さ] [撮る場面（カンマ区切り）]。orders / workshop / master / autumn / bamboo / travel_menu / travel / fuel / upgrades / upgrades_chop / overview / gate / grades / piles / dockpiles / yard などは名前を指定したときだけ撮る
+## 実行: tools/cloud/screenshots.sh <出力フォルダ> [幅x高さ] [撮る場面（カンマ区切り）]。orders / workshop / master / autumn / bamboo / travel_menu / travel / fuel / harvest / haul / upgrades / upgrades_chop / overview / gate / grades / piles / dockpiles / yard などは名前を指定したときだけ撮る
 ## セーブデータは書き換えない。
 
 const SHOTS := ["home", "chop", "felled", "saw", "sell", "river"]
@@ -218,6 +218,40 @@ func _shot_river_pay() -> void:
 	line._refresh()
 	_place(line._points[0].global_position + Vector3(0.5, 0, 3.0))
 	await _wait(1.5)
+
+
+## 伐採機に乗って森の中を走っているところ（作業範囲の輪と引いたカメラ。名前を指定したときだけ撮る: harvest）
+func _shot_harvest() -> void:
+	await _drive_machine("harvester", _nearest_tree(Vector3(3, 0, -4)).global_position + Vector3(0, 0, 3.0))
+
+
+## 運搬車で倒れた丸太を拾っているところ（名前を指定したときだけ撮る: haul）
+func _shot_haul() -> void:
+	var center := Vector3(3, 0, -4)
+	for i in 6:
+		var t := _nearest_tree(center)
+		t.hit(9999.0, t.global_position + Vector3(0, 0, 1))
+	await _wait(3.5)
+	await _drive_machine("hauler", center + Vector3(0, 0, 4.0))
+
+
+func _drive_machine(kind: String, pos: Vector3) -> void:
+	if main.player.vehicle:
+		main.player.exit_vehicle()
+	if not main.machines.has(kind):
+		GameState.buy_machine(kind)
+		await _frames(2)
+	var m: Machine = main.machines[kind]
+	m.global_position = pos
+	m.rotation.y = PI
+	m.fuel = m.fuel_max()
+	_place(pos + Vector3(1.0, 0, 0))
+	main.player.board(m)
+	main.camera.snap()
+	main.player.joystick_vector = Vector2(0, -1)
+	await _wait(0.5)
+	main.player.joystick_vector = Vector2.ZERO
+	await _wait(1.8)
 
 
 ## 給油所（名前を指定したときだけ撮る: fuel）
