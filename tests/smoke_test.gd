@@ -153,6 +153,9 @@ func _run() -> void:
 	var target := _nearest_tree(harvester.global_position)
 	var alive_before := _alive_tree_count()
 	await _drive_to(target.global_position, 1.8)
+	var in_range := harvester.find_trees().size()
+	_check(in_range <= int(harvester.spec().get("max_targets", 1)), "伐採機が同時に切る木は max_targets 本まで (%d 本)" % in_range)
+	_check(harvester._range_ring != null and harvester._range_ring.visible, "運転中は作業範囲の輪が出る")
 	await _wait(3.0)
 	_check(harvester.fuel < fuel0, "運転・伐採で燃料が減る (%.1f → %.1f)" % [fuel0, harvester.fuel])
 	# 走っている間に別の木が生え直すことがあるので、狙った木が倒れたかでも判定する
